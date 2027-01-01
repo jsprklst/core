@@ -57,6 +57,7 @@ from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util, slugify
 
 from . import UnifiConfigEntry
+from .app_sensor import async_setup_app_traffic
 from .const import DEVICE_STATES, DOMAIN
 from .device_tracker import async_client_allowed_fn
 from .entity import (
@@ -1185,6 +1186,7 @@ async def async_setup_entry(
         )
 
     add_sensors()
+    await async_setup_app_traffic(hass, config_entry, async_add_entities)
     hub.adoption.async_on_adoption(add_sensors)
     config_entry.async_on_unload(
         async_dispatcher_connect(hass, hub.signal_options_update, add_sensors)

@@ -329,6 +329,8 @@
             "data": {
               "allow_bandwidth_sensors": "Bandwidth usage sensors for network clients",
               "allow_uptime_sensors": "Uptime sensors for network clients",
+              "app_monitor_apps": "Applications to monitor",
+              "app_monitor_clients": "Clients for application monitoring",
               "client_source": "Create entities from network clients",
               "detection_time": "Time in seconds from last seen until considered away",
               "dpi_restrictions": "Allow control of DPI restriction groups",
@@ -340,6 +342,8 @@
             "data_description": {
               "allow_bandwidth_sensors": "Create bandwidth usage sensors for network clients.",
               "allow_uptime_sensors": "Create uptime sensors for network clients.",
+              "app_monitor_apps": "Select apps to monitor for data usage and network activity (not screen time).",
+              "app_monitor_clients": "Select devices for application monitoring. No application statistics are collected unless both selections are set.",
               "client_source": "Select which network clients to create entities from.",
               "detection_time": "Number of seconds since last seen before a client is considered away.",
               "dpi_restrictions": "Enable switches to control DPI restriction groups.",

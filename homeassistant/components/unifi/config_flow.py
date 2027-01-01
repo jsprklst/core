@@ -40,9 +40,12 @@ from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.typing import DiscoveryInfoType
 
 from . import UnifiConfigEntry
+from .app_traffic import APP_NAMES
 from .const import (
     CONF_ALLOW_BANDWIDTH_SENSORS,
     CONF_ALLOW_UPTIME_SENSORS,
+    CONF_APP_MONITOR_APPS,
+    CONF_APP_MONITOR_CLIENTS,
     CONF_BLOCK_CLIENT,
     CONF_CLIENT_SOURCE,
     CONF_DETECTION_TIME,
@@ -382,6 +385,12 @@ class UnifiOptionsFlowHandler(OptionsFlow):
             if mac not in clients
         }
 
+        monitor_clients = clients | {
+            mac: f"Unknown ({mac})"
+            for mac in self.options.get(CONF_APP_MONITOR_CLIENTS, [])
+            if mac not in clients
+        }
+
         ssids = (
             {wlan.name for wlan in self.hub.api.wlans.values()}
             | {
@@ -465,6 +474,16 @@ class UnifiOptionsFlowHandler(OptionsFlow):
                                     CONF_ALLOW_BANDWIDTH_SENSORS,
                                     default=self.hub.config.option_allow_bandwidth_sensors,
                                 ): bool,
+                                probatio.Optional(
+                                    CONF_APP_MONITOR_CLIENTS,
+                                    default=self.options.get(CONF_APP_MONITOR_CLIENTS, []),
+                                ): cv.multi_select(monitor_clients),
+                                probatio.Optional(
+                                    CONF_APP_MONITOR_APPS,
+                                    default=self.options.get(CONF_APP_MONITOR_APPS, []),
+                                ): cv.multi_select(
+                                    dict(sorted(APP_NAMES.items(), key=operator.itemgetter(1)))
+                                ),
                                 probatio.Optional(
                                     CONF_ALLOW_UPTIME_SENSORS,
                                     default=self.hub.config.option_allow_uptime_sensors,

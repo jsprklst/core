@@ -16,6 +16,8 @@ from homeassistant.const import (
 from ..const import (
     CONF_ALLOW_BANDWIDTH_SENSORS,
     CONF_ALLOW_UPTIME_SENSORS,
+    CONF_APP_MONITOR_APPS,
+    CONF_APP_MONITOR_CLIENTS,
     CONF_BLOCK_CLIENT,
     CONF_CLIENT_SOURCE,
     CONF_DETECTION_TIME,
@@ -82,6 +84,9 @@ class UnifiConfig:
     option_dpi_restrictions: bool
     """Config entry option to control DPI restriction groups."""
 
+    option_app_monitor_clients: list[str]
+    option_app_monitor_apps: list[str]
+
     # Statistics sensor options
 
     option_allow_bandwidth_sensors: bool
@@ -122,6 +127,8 @@ class UnifiConfig:
             option_dpi_restrictions=options.get(
                 CONF_DPI_RESTRICTIONS, DEFAULT_DPI_RESTRICTIONS
             ),
+            option_app_monitor_clients=options.get(CONF_APP_MONITOR_CLIENTS, []),
+            option_app_monitor_apps=options.get(CONF_APP_MONITOR_APPS, []),
             option_allow_bandwidth_sensors=options.get(
                 CONF_ALLOW_BANDWIDTH_SENSORS, DEFAULT_ALLOW_BANDWIDTH_SENSORS
             ),
