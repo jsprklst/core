@@ -243,7 +243,14 @@ class UnifiHub:
             hub.entry_data = config_entry.data
             hass.config_entries.async_schedule_reload(config_entry.entry_id)
             return
-        hub.config = UnifiConfig.from_config_entry(config_entry)
+        new_config = UnifiConfig.from_config_entry(config_entry)
+        if (
+            hub.config.option_app_monitor_clients != new_config.option_app_monitor_clients
+            or hub.config.option_app_monitor_apps != new_config.option_app_monitor_apps
+        ):
+            hass.config_entries.async_schedule_reload(config_entry.entry_id)
+            return
+        hub.config = new_config
         async_dispatcher_send(hass, hub.signal_options_update)
 
     @callback

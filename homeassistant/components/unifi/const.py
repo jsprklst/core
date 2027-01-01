@@ -31,6 +31,9 @@ CONF_SITE_ID = "site"
 
 UNIFI_WIRELESS_CLIENTS = "unifi_wireless_clients"
 
+CONF_APP_MONITOR_CLIENTS = "app_monitor_clients"
+CONF_APP_MONITOR_APPS = "app_monitor_apps"
+
 CONF_ALLOW_BANDWIDTH_SENSORS = "allow_bandwidth_sensors"
 CONF_ALLOW_UPTIME_SENSORS = "allow_uptime_sensors"
 CONF_BLOCK_CLIENT = "block_client"
