@@ -10,9 +10,10 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import format_mac
 
 from . import UnifiConfigEntry
+from .const import CONF_APP_API_KEY
 
 TO_REDACT = {CONF_PASSWORD}
-REDACT_CONFIG = {CONF_HOST, CONF_PASSWORD, CONF_USERNAME}
+REDACT_CONFIG = {CONF_HOST, CONF_PASSWORD, CONF_USERNAME, CONF_APP_API_KEY}
 REDACT_CLIENTS = {"bssid", "essid"}
 REDACT_DEVICES = {
     "anon_id",

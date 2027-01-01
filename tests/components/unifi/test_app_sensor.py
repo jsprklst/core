@@ -22,6 +22,11 @@ def hub() -> MagicMock:
     hub = MagicMock()
     hub.config.option_app_monitor_clients = [MAC]
     hub.config.option_app_monitor_apps = ["4:248"]
+    hub.config.option_app_monitor_categories = []
+    hub.config.option_app_monitor_groups = {}
+    hub.config.option_app_catalog = {}
+    hub.config.option_app_category_catalog = {}
+    hub.config.app_monitor_targets = {"4:248"}
     hub.api.request = AsyncMock(
         return_value={
             "data": [
@@ -76,6 +81,7 @@ async def test_disabled(
 ) -> None:
     """Do not poll or create entities unless monitoring is explicitly configured."""
     hub.config.option_app_monitor_apps = []
+    hub.config.app_monitor_targets = set()
     config_entry.runtime_data = hub
     add_entities = MagicMock()
     await async_setup_app_traffic(hass, config_entry, add_entities)

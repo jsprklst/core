@@ -13,10 +13,20 @@ from homeassistant.const import (
     CONF_VERIFY_SSL,
 )
 
+from ..app_traffic import monitoring_targets
 from ..const import (
     CONF_ALLOW_BANDWIDTH_SENSORS,
     CONF_ALLOW_UPTIME_SENSORS,
+    CONF_APP_API_KEY,
+    CONF_APP_AUTO_POLICIES,
+    CONF_APP_CATALOG,
+    CONF_APP_CATEGORY_CATALOG,
+    CONF_APP_DESTINATION_ZONE,
     CONF_APP_MONITOR_APPS,
+    CONF_APP_MONITOR_CATEGORIES,
+    CONF_APP_MONITOR_GROUPS,
+    CONF_APP_SOURCE_ZONE,
+    CONF_APP_POLICY_TARGETS,
     CONF_APP_MONITOR_CLIENTS,
     CONF_BLOCK_CLIENT,
     CONF_CLIENT_SOURCE,
@@ -86,6 +96,24 @@ class UnifiConfig:
 
     option_app_monitor_clients: list[str]
     option_app_monitor_apps: list[str]
+    option_app_monitor_categories: list[str]
+    option_app_monitor_groups: dict[str, list[str]]
+    option_app_catalog: dict[str, str]
+    option_app_category_catalog: dict[str, str]
+    option_app_api_key: str
+    option_app_auto_policies: bool
+    option_app_policy_targets: list[str]
+    option_app_source_zone: str
+    option_app_destination_zone: str
+
+    @property
+    def app_monitor_targets(self) -> set[str]:
+        """Get selected apps, categories and custom groups."""
+        return monitoring_targets(
+            set(self.option_app_monitor_apps),
+            set(self.option_app_monitor_categories),
+            self.option_app_monitor_groups,
+        )
 
     # Statistics sensor options
 
@@ -129,6 +157,15 @@ class UnifiConfig:
             ),
             option_app_monitor_clients=options.get(CONF_APP_MONITOR_CLIENTS, []),
             option_app_monitor_apps=options.get(CONF_APP_MONITOR_APPS, []),
+            option_app_monitor_categories=options.get(CONF_APP_MONITOR_CATEGORIES, []),
+            option_app_monitor_groups=options.get(CONF_APP_MONITOR_GROUPS, {}),
+            option_app_catalog=options.get(CONF_APP_CATALOG, {}),
+            option_app_category_catalog=options.get(CONF_APP_CATEGORY_CATALOG, {}),
+            option_app_api_key=options.get(CONF_APP_API_KEY, ""),
+            option_app_auto_policies=options.get(CONF_APP_AUTO_POLICIES, False),
+            option_app_policy_targets=options.get(CONF_APP_POLICY_TARGETS, []),
+            option_app_source_zone=options.get(CONF_APP_SOURCE_ZONE, "Internal"),
+            option_app_destination_zone=options.get(CONF_APP_DESTINATION_ZONE, "External"),
             option_allow_bandwidth_sensors=options.get(
                 CONF_ALLOW_BANDWIDTH_SENSORS, DEFAULT_ALLOW_BANDWIDTH_SENSORS
             ),

@@ -26,11 +26,13 @@ from homeassistant.util import dt as dt_util
 
 from .app_traffic import (
     APP_NAMES,
+    CATEGORY_NAMES,
     AppTraffic,
     TrafficPeriod,
     parse_traffic,
     period_start,
     traffic_path,
+    target_name,
 )
 from .const import LOGGER
 
@@ -65,6 +67,11 @@ class AppTrafficCoordinator(DataUpdateCoordinator[dict[TrafficPeriod, PeriodTraf
         self.hub = hub
         self.clients = {mac.lower() for mac in hub.config.option_app_monitor_clients}
         self.apps = set(hub.config.option_app_monitor_apps)
+        self.categories = set(hub.config.option_app_monitor_categories)
+        self.groups = hub.config.option_app_monitor_groups
+        self.targets = hub.config.app_monitor_targets
+        self.app_names = {**APP_NAMES, **hub.config.option_app_catalog}
+        self.category_names = {**CATEGORY_NAMES, **hub.config.option_app_category_catalog}
 
     async def _async_update_data(self) -> dict[TrafficPeriod, PeriodTraffic]:
         """Get calendar totals instead of accumulating overlapping samples."""
@@ -77,7 +84,10 @@ class AppTrafficCoordinator(DataUpdateCoordinator[dict[TrafficPeriod, PeriodTraf
                     response = await self.hub.api.request(
                         ApiRequestV2(method="get", path=traffic_path(start, now))
                     )
-                traffic = parse_traffic(response.get("data", []), self.clients, self.apps)
+                traffic = parse_traffic(
+                    response.get("data", []), self.clients, self.apps,
+                    self.categories, self.groups,
+                )
             except (
                 TimeoutError,
                 aiounifi.AiounifiException,
@@ -97,7 +107,7 @@ async def async_setup_app_traffic(
 ) -> None:
     """Set up only explicitly selected device and application combinations."""
     hub = config_entry.runtime_data
-    if not hub.config.option_app_monitor_clients or not hub.config.option_app_monitor_apps:
+    if not hub.config.option_app_monitor_clients or not hub.config.app_monitor_targets:
         return
 
     coordinator = AppTrafficCoordinator(hass, config_entry, hub)
@@ -106,7 +116,7 @@ async def async_setup_app_traffic(
     async_add_entities(
         AppTrafficSensor(coordinator, config_entry, mac, app, period, duration)
         for mac in sorted(coordinator.clients)
-        for app in sorted(coordinator.apps)
+        for app in sorted(coordinator.targets)
         for period in TrafficPeriod
         for duration in (False, True)
     )
@@ -132,9 +142,14 @@ class AppTrafficSensor(CoordinatorEntity[AppTrafficCoordinator], SensorEntity):
         self._key = (mac, app)
         self._period = period
         self._duration = duration
-        metric = "network activity" if duration else "data"
+        aggregate = app.startswith(("category:", "group:"))
+        metric = (
+            "summed network activity" if duration and aggregate
+            else "network activity" if duration else "data"
+        )
+        label = target_name(app, coordinator.app_names, coordinator.category_names)
         self._attr_name = (
-            f"{APP_NAMES.get(app, app)} {metric} {period.replace('_', ' ')}"
+            f"{label} {metric} {period.replace('_', ' ')}"
         )
         self._attr_unique_id = f"{entry.entry_id}-{mac}-{app}-{period}-{metric}"
         client = coordinator.hub.api.clients.get(mac)

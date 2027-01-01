@@ -99,3 +99,39 @@ def test_week_crosses_daylight_saving_change() -> None:
     start = period_start(now, TrafficPeriod.WEEK)
     assert start == datetime(2026, 10, 19, tzinfo=zone)
     assert start.utcoffset() != now.utcoffset()
+
+
+def test_categories_and_groups() -> None:
+    """Aggregate all matching apps, including unselected individual apps."""
+    response = [{"client_usage_by_app": [{"client": {"mac": MAC}, "usage_by_app": [
+        {"category": 8, "application": 253, "total_bytes": 100, "activity_seconds": 20},
+        {"category": 8, "application": 999, "total_bytes": 200, "activity_seconds": 50},
+        {"category": 4, "application": 248, "total_bytes": 300, "activity_seconds": 10},
+        {"category": 24, "application": 158, "total_bytes": 50},
+    ]}]}]
+    results = parse_traffic(
+        response, {MAC}, {"8:253"}, {"8", "24", "11"},
+        {"Social": ["4:248", "24:158"], "Games": ["category:8", "8:253"]},
+    )
+    assert results[(MAC, "8:253")] == AppTraffic(100, 20)
+    assert results[(MAC, "category:8")] == AppTraffic(300, 70)
+    assert results[(MAC, "category:24")] == AppTraffic(50, None)
+    assert results[(MAC, "category:11")] == AppTraffic(0, 0)
+    assert results[(MAC, "group:Social")] == AppTraffic(350, None)
+    assert results[(MAC, "group:Games")] == AppTraffic(300, 70)
+
+
+def test_group_validation() -> None:
+    """Allow names or app IDs, but reject unknown or ambiguous names."""
+    from homeassistant.components.unifi.app_traffic import normalize_groups
+
+    assert normalize_groups({"Social": ["TikTok", "4:248"]}, APP_NAMES) == {
+        "Social": ["4:248"]
+    }
+    assert normalize_groups(
+        {"Entertainment": ["category:Games", "TikTok"]}, APP_NAMES
+    ) == {"Entertainment": ["4:248", "category:8"]}
+    with pytest.raises(ValueError):
+        normalize_groups({"Social": ["Not an app"]}, APP_NAMES)
+    with pytest.raises(ValueError):
+        normalize_groups({"Social": ["TikTok"]}, {**APP_NAMES, "1:2": "TikTok"})

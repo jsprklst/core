@@ -270,25 +270,44 @@
               "ignore_local_mac": "Ignore Wi-Fi clients with private (e.g. randomized) MAC addresses",
               "ignore_wired_bug": "Disable UniFi Network wired bug logic",
               "ssid_filter": "Select SSIDs to track wireless clients on",
-              "track_wired_clients": "Include wired network clients"
+              "track_wired_clients": "Include wired network clients",
+              "app_monitor_categories": "Application categories to monitor",
+              "app_monitor_groups": "Custom application groups (JSON)",
+              "app_api_key": "Local UniFi Network API key (optional)",
+              "app_auto_policies": "Automatically create disabled group firewall policies",
+              "app_source_zone": "App firewall source zone",
+              "app_destination_zone": "App firewall destination zone",
+              "app_policy_targets": "Additional standalone firewall targets"
             },
             "data_description": {
               "allow_bandwidth_sensors": "Create bandwidth usage sensors for network clients.",
               "allow_uptime_sensors": "Create uptime sensors for network clients.",
               "app_monitor_apps": "Select apps to monitor for data usage and network activity (not screen time).",
-              "app_monitor_clients": "Select devices for application monitoring. No application statistics are collected unless both selections are set.",
+              "app_monitor_clients": "Select devices for application monitoring. Select at least one app, category or custom group.",
               "client_source": "Select which network clients to create entities from.",
               "detection_time": "Number of seconds since last seen before a client is considered away.",
               "dpi_restrictions": "Enable switches to control DPI restriction groups.",
               "ignore_local_mac": "Don't create entities for Wi-Fi clients whose MAC is locally administered (e.g. private/randomized Wi-Fi addresses). Wired clients are unaffected. Clients in \"Create entities from network clients\" are still included.",
               "ignore_wired_bug": "Disable workaround for a UniFi Network bug that sometimes reports wired clients as wireless.",
               "ssid_filter": "Only track wireless clients connected to selected SSIDs.",
-              "track_wired_clients": "Include wired clients in device tracking."
+              "track_wired_clients": "Include wired clients in device tracking.",
+              "app_monitor_categories": "Monitor all application traffic in the selected UniFi DPI categories. Category activity is summed per app and may overlap.",
+              "app_monitor_groups": "Enter JSON, for example {\"Entertainment\": [\"category:Social Network\", \"category:Games\", \"TikTok\"]}. Use category names or IDs prefixed with category:. Each group is monitored as a union.",
+              "app_api_key": "Required to fetch the full catalog and create policies. Save the key, then reopen options to see the expanded catalog.",
+              "app_auto_policies": "Create disabled BLOCK policies for custom groups and explicitly selected standalone targets. A mixed group requires up to two policies. Existing policies are never changed or deleted.",
+              "app_source_zone": "Exact UniFi firewall zone name of the selected clients (default: Internal).",
+              "app_destination_zone": "Exact UniFi firewall zone name for internet traffic (default: External).",
+              "app_policy_targets": "Optional: select individually monitored apps or categories to control, in addition to custom groups. Save monitoring selections and reopen options first."
             },
             "name": "More options"
           }
         }
       }
+    },
+    "error": {
+      "app_api_key_required": "Enter a local UniFi Network API key before enabling automatic firewall policies.",
+      "app_api_unavailable": "Unable to retrieve the DPI catalog with this API key.",
+      "app_groups_invalid": "Enter valid JSON with group names and arrays of unambiguous app names or app IDs."
     }
   },
   "services": {

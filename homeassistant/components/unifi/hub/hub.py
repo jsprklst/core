@@ -24,6 +24,7 @@ from homeassistant.helpers.device_registry import (
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
+from ..app_management import async_provision_policies
 from ..const import ATTR_MANUFACTURER, CONF_SITE_ID, DOMAIN, LOGGER, PLATFORMS
 from .adoption import UnifiDeviceAdoption
 from .config import UnifiConfig
@@ -188,6 +189,7 @@ class UnifiHub:
         self.is_admin = site.role == "admin"
 
         await self.entity_loader.initialize()
+        await async_provision_policies(self)
         await self._async_load_time_zone()
         self._entity_helper.initialize()
         self.config.entry.async_on_unload(self._entity_helper.reset)
@@ -247,6 +249,15 @@ class UnifiHub:
         if (
             hub.config.option_app_monitor_clients != new_config.option_app_monitor_clients
             or hub.config.option_app_monitor_apps != new_config.option_app_monitor_apps
+            or hub.config.option_app_monitor_categories != new_config.option_app_monitor_categories
+            or hub.config.option_app_monitor_groups != new_config.option_app_monitor_groups
+            or hub.config.option_app_catalog != new_config.option_app_catalog
+            or hub.config.option_app_category_catalog != new_config.option_app_category_catalog
+            or hub.config.option_app_api_key != new_config.option_app_api_key
+            or hub.config.option_app_auto_policies != new_config.option_app_auto_policies
+            or hub.config.option_app_policy_targets != new_config.option_app_policy_targets
+            or hub.config.option_app_source_zone != new_config.option_app_source_zone
+            or hub.config.option_app_destination_zone != new_config.option_app_destination_zone
         ):
             hass.config_entries.async_schedule_reload(config_entry.entry_id)
             return

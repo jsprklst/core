@@ -35,16 +35,26 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import AbortFlow, SectionConfig, section
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, selector
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.typing import DiscoveryInfoType
 
 from . import UnifiConfigEntry
-from .app_traffic import APP_NAMES
+from .app_management import AppManagementAPI, AppManagementError
+from .app_traffic import APP_NAMES, CATEGORY_NAMES, normalize_groups
 from .const import (
     CONF_ALLOW_BANDWIDTH_SENSORS,
     CONF_ALLOW_UPTIME_SENSORS,
+    CONF_APP_API_KEY,
+    CONF_APP_AUTO_POLICIES,
+    CONF_APP_CATALOG,
+    CONF_APP_CATEGORY_CATALOG,
+    CONF_APP_DESTINATION_ZONE,
     CONF_APP_MONITOR_APPS,
+    CONF_APP_MONITOR_CATEGORIES,
+    CONF_APP_MONITOR_GROUPS,
+    CONF_APP_SOURCE_ZONE,
+    CONF_APP_POLICY_TARGETS,
     CONF_APP_MONITOR_CLIENTS,
     CONF_BLOCK_CLIENT,
     CONF_CLIENT_SOURCE,
@@ -357,11 +367,78 @@ class UnifiOptionsFlowHandler(OptionsFlow):
         self.hub = self.config_entry.runtime_data
         self.options[CONF_BLOCK_CLIENT] = self.hub.config.option_block_clients
 
+        errors: dict[str, str] = {}
+        # Read the official catalog when configured. Cached labels preserve
+        # existing selections if the controller is temporarily unavailable.
+        apps = {**APP_NAMES, **self.options.get(CONF_APP_CATALOG, {})}
+        categories = {
+            **CATEGORY_NAMES, **self.options.get(CONF_APP_CATEGORY_CATALOG, {})
+        }
+        candidate = None
         if user_input is not None:
-            more_options = user_input.pop(CONF_MORE_OPTIONS, {})
-            user_input.update(more_options)
-            self.options.update(user_input)
-            return self.async_create_entry(title="", data=self.options)
+            candidate = {**user_input}
+            candidate.update(candidate.pop(CONF_MORE_OPTIONS, {}))
+        previous_key = self.options.get(CONF_APP_API_KEY, "")
+        key = ((candidate or {}).get(CONF_APP_API_KEY, previous_key) or "").strip()
+        if key and (candidate is None or key != previous_key):
+            try:
+                async with asyncio.timeout(45):
+                    fresh_apps, fresh_categories = await AppManagementAPI(
+                        self.hass, self.hub.config, key
+                    ).catalog()
+                apps.update(fresh_apps)
+                categories.update(fresh_categories)
+                self.options[CONF_APP_CATALOG] = {
+                    **self.options.get(CONF_APP_CATALOG, {}), **fresh_apps
+                }
+                self.options[CONF_APP_CATEGORY_CATALOG] = {
+                    **self.options.get(CONF_APP_CATEGORY_CATALOG, {}), **fresh_categories
+                }
+            except (AppManagementError, TimeoutError, ValueError):
+                if candidate is not None and key != previous_key:
+                    errors["base"] = "app_api_unavailable"
+                else:
+                    LOGGER.warning("UniFi app catalog unavailable; using cached labels")
+        if candidate is not None:
+            if candidate.get(
+                CONF_APP_AUTO_POLICIES, self.options.get(CONF_APP_AUTO_POLICIES, False)
+            ) and not key:
+                errors["base"] = "app_api_key_required"
+            try:
+                raw_groups = candidate.get(
+                    CONF_APP_MONITOR_GROUPS,
+                    json.dumps(self.options.get(CONF_APP_MONITOR_GROUPS, {})),
+                )
+                groups = normalize_groups(json.loads(raw_groups or "{}"), apps, categories)
+            except (ValueError, TypeError):
+                errors["base"] = "app_groups_invalid"
+            if not errors:
+                if CONF_APP_API_KEY in candidate:
+                    candidate[CONF_APP_API_KEY] = key
+                if CONF_APP_MONITOR_GROUPS in candidate:
+                    candidate[CONF_APP_MONITOR_GROUPS] = groups
+                self.options.update(candidate)
+                return self.async_create_entry(title="", data=self.options)
+        # Keep legacy selections visible, even if a catalog entry disappeared.
+        for code in self.options.get(CONF_APP_MONITOR_APPS, []):
+            apps.setdefault(code, code)
+        for code in self.options.get(CONF_APP_MONITOR_CATEGORIES, []):
+            categories.setdefault(code, code)
+
+        policy_targets = {
+            code: apps.get(code, code)
+            for code in self.options.get(CONF_APP_MONITOR_APPS, [])
+        }
+        policy_targets.update({
+            f"category:{code}": categories.get(code, code)
+            for code in self.options.get(CONF_APP_MONITOR_CATEGORIES, [])
+        })
+        for target in self.options.get(CONF_APP_POLICY_TARGETS, []):
+            policy_targets.setdefault(
+                target,
+                categories.get(target.removeprefix("category:"), target)
+                if target.startswith("category:") else apps.get(target, target),
+            )
 
         clients_to_block = {}
         for client in self.hub.api.clients.values():
@@ -482,8 +559,47 @@ class UnifiOptionsFlowHandler(OptionsFlow):
                                     CONF_APP_MONITOR_APPS,
                                     default=self.options.get(CONF_APP_MONITOR_APPS, []),
                                 ): cv.multi_select(
-                                    dict(sorted(APP_NAMES.items(), key=operator.itemgetter(1)))
+                                    dict(sorted(apps.items(), key=operator.itemgetter(1)))
                                 ),
+                                probatio.Optional(
+                                    CONF_APP_MONITOR_CATEGORIES,
+                                    default=self.options.get(CONF_APP_MONITOR_CATEGORIES, []),
+                                ): cv.multi_select(
+                                    dict(sorted(categories.items(), key=operator.itemgetter(1)))
+                                ),
+                                probatio.Optional(
+                                    CONF_APP_MONITOR_GROUPS,
+                                    default=json.dumps(
+                                        self.options.get(CONF_APP_MONITOR_GROUPS, {}),
+                                        ensure_ascii=False,
+                                    ),
+                                ): selector.TextSelector(
+                                    selector.TextSelectorConfig(multiline=True)
+                                ),
+                                probatio.Optional(
+                                    CONF_APP_API_KEY,
+                                    default=previous_key,
+                                ): selector.TextSelector(
+                                    selector.TextSelectorConfig(
+                                        type=selector.TextSelectorType.PASSWORD
+                                    )
+                                ),
+                                probatio.Optional(
+                                    CONF_APP_AUTO_POLICIES,
+                                    default=self.options.get(CONF_APP_AUTO_POLICIES, False),
+                                ): bool,
+                                probatio.Optional(
+                                    CONF_APP_POLICY_TARGETS,
+                                    default=self.options.get(CONF_APP_POLICY_TARGETS, []),
+                                ): cv.multi_select(policy_targets),
+                                probatio.Optional(
+                                    CONF_APP_SOURCE_ZONE,
+                                    default=self.options.get(CONF_APP_SOURCE_ZONE, "Internal"),
+                                ): str,
+                                probatio.Optional(
+                                    CONF_APP_DESTINATION_ZONE,
+                                    default=self.options.get(CONF_APP_DESTINATION_ZONE, "External"),
+                                ): str,
                                 probatio.Optional(
                                     CONF_ALLOW_UPTIME_SENSORS,
                                     default=self.hub.config.option_allow_uptime_sensors,
@@ -494,6 +610,7 @@ class UnifiOptionsFlowHandler(OptionsFlow):
                     ),
                 }
             ),
+            errors=errors,
             last_step=True,
         )
 
